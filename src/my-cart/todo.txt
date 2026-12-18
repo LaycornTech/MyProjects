@@ -1,0 +1,10 @@
+Wishlist / Save-for-later: 
+Let users move items from cart to a wishlist they can revisit.
+Persist Cart Across Sessions: Save cart server-side (and via cookies) so it survives logouts and device changes.
+Coupons & Discounts Engine: Support percentage/fixed discounts, promo codes, and stacking rules.
+Stock Validation & Reservation: Check inventory at add/checkout time and optionally reserve stock for a short window.
+
+Guest Checkout + Saved Addresses: Allow checkout without an account, plus an option to save addresses for later.
+Shipping & Tax Estimation: Calculate shipping costs and taxes by address before finalizing order.
+Admin Analytics + Webhooks: Emit cart events (add/remove/checkout) and dashboard metrics for abandoned carts, conversion, AOV.
+Optional: Cart Sharing & Social Cart: Share cart via link so others can view or purchase the same selection.

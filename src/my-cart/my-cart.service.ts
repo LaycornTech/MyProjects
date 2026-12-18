@@ -1,0 +1,190 @@
+import { Injectable } from '@nestjs/common';
+import { products as initialProducts } from '../db/db';
+import { CreateCartDto } from '../dto/createcart.dto';
+import { OrderDto } from '../dto/order.dto';
+
+interface CartItem {
+  name: string;
+  price: number;
+  description: string;
+  imageUrl: string;
+  quantityOrdered: number;
+}
+
+@Injectable()
+export class MyCartService {
+  private products = initialProducts.map((product) => ({ ...product }));
+  private cartItems: CartItem[] = [];
+  private wishlistItems: CartItem[] = [];
+
+  getProducts() {
+    if (this.products.length > 0) {
+      return this.products;
+    }
+
+    return 'All products gotten successfully....';
+  }
+
+  getProductsTotalAmount() {
+    return this.products.reduce((previousValue, currentValue) => {
+      return previousValue + currentValue.price * currentValue.Available_Quantity;
+    }, 0);
+  }
+
+  addToCart(createCartDto: CreateCartDto) {
+    const { name, requiredQuantity } = createCartDto;
+    if (!name || !requiredQuantity || requiredQuantity <= 0) {
+      throw new Error('Please provide a valid product name and required quantity.');
+    }
+
+    const product = this.products.find(
+      (item) => item.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (!product) {
+      throw new Error('Sorry, the product you are trying to add to cart does not exist.');
+    }
+
+    if (product.Available_Quantity < requiredQuantity) {
+      throw new Error('Sorry, the required quantity is not available in stock.');
+    }
+
+    const existingCartItem = this.cartItems.find(
+      (item) => item.name.toLowerCase() === name.toLowerCase(),
+    );
+    if (existingCartItem) {
+      existingCartItem.quantityOrdered += requiredQuantity;
+    } else {
+      this.cartItems.push({
+        name: product.name,
+        price: product.price,
+        description: product.description,
+        imageUrl: product.imageUrl,
+        quantityOrdered: requiredQuantity,
+      });
+    }
+
+    return {
+      message: 'Item added to cart successfully.',
+      cart: this.cartItems,
+    };
+  }
+
+  getCart() {
+    if (this.cartItems.length === 0) {
+      return { message: 'Your cart is currently empty.', cart: [] };
+    }
+
+    return { cart: this.cartItems };
+  }
+
+  moveToWishlist(list: OrderDto) {
+    const { name, quantityOrdered } = list;
+    if (!name || !quantityOrdered || quantityOrdered <= 0) {
+      throw new Error('Please provide a valid product name and quantity to save for later.');
+    }
+
+    const cartItem = this.cartItems.find(
+      (item) => item.name.toLowerCase() === name.toLowerCase(),
+    );
+
+    if (!cartItem) {
+      throw new Error('This item is not currently in your cart.');
+    }
+
+    if (cartItem.quantityOrdered < quantityOrdered) {
+      throw new Error('You cannot move more than the quantity you have in your cart.');
+    }
+
+    cartItem.quantityOrdered -= quantityOrdered;
+    if (cartItem.quantityOrdered === 0) {
+      this.cartItems = this.cartItems.filter(
+        (item) => item.name.toLowerCase() !== name.toLowerCase(),
+      );
+    }
+
+    const existingWishItem = this.wishlistItems.find(
+      (item) => item.name.toLowerCase() === name.toLowerCase(),
+    );
+
+    if (existingWishItem) {
+      existingWishItem.quantityOrdered += quantityOrdered;
+    } else {
+      this.wishlistItems.push({
+        name: cartItem.name,
+        price: cartItem.price,
+        description: cartItem.description,
+        imageUrl: cartItem.imageUrl,
+        quantityOrdered,
+      });
+    }
+
+    return {
+      message: 'Item moved to wishlist successfully.',
+      wishlist: this.wishlistItems,
+      cart: this.cartItems,
+    };
+  }
+
+  wishlists() {
+    if (this.wishlistItems.length === 0) {
+      return { message: 'Your wishlist is empty.', wishlist: [] };
+    }
+
+    return { wishlist: this.wishlistItems };
+  }
+
+  orderProducts(createCartDto: CreateCartDto) {
+    let myCart = [];
+    if (createCartDto.name && createCartDto.requiredQuantity) {
+      const stockLeft = this.products.find(
+        (product) => product.name.toLowerCase() === createCartDto.name.toLowerCase(),
+      );
+      if (stockLeft) {
+        if (stockLeft.Available_Quantity >= createCartDto.requiredQuantity) {
+          stockLeft.Available_Quantity -= createCartDto.requiredQuantity;
+
+          this.products.map((product) => {
+            if (product.name.toLowerCase() === createCartDto.name.toLowerCase()) {
+              myCart.push({
+                name: product.name,
+                price: product.price,
+                description: product.description,
+                imageUrl: product.imageUrl,
+                quantityOrdered: createCartDto.requiredQuantity,
+              });
+            }
+          });
+          return {
+            message: 'Your order has been placed successfully....',
+            orderDetails: myCart,
+          };
+        }
+        throw new Error('Sorry, the required quantity is not available in stock.');
+      }
+      throw new Error('Sorry, the product you are trying to order does not exist.');
+    }
+    throw new Error('Please provide both the name of the product and the required quantity to place an order.');
+  }
+
+  listOfOrders(list: OrderDto) {
+    const orders = [];
+    if (list.name) {
+      this.products.map((product) => {
+        if (product.name.toLowerCase() === list.name.toLowerCase()) {
+          orders.push({
+            name: product.name,
+            price: product.price,
+            description: product.description,
+            imageUrl: product.imageUrl,
+            quantityOrdered: list.quantityOrdered,
+          });
+        }
+      });
+      if (orders.length > 0) {
+        return orders;
+      }
+      throw new Error('Sorry, no orders found for the specified product name.');
+    }
+    throw new Error('Please provide the name of the product to retrieve the list of orders.');
+  }
+}
